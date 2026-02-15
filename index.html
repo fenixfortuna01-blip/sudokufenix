@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sudoku Fénix Móvil</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* Pantalla de Inicio */
+        #start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050505;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: opacity 0.8s ease, visibility 0.8s;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #start-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .welcome-text {
+            font-size: 2rem;
+            color: #D4AF37;
+            margin-bottom: 30px;
+            font-weight: 900;
+            text-shadow: 0 0 20px rgba(212, 175, 55, 0.7);
+            line-height: 1.2;
+            letter-spacing: 2px;
+            animation: heartBeat 1.5s infinite ease-in-out;
+            text-transform: uppercase;
+        }
+
+        @media (min-width: 640px) {
+            .welcome-text { font-size: 2.8rem; }
+        }
+
+        @keyframes heartBeat {
+            0% { transform: scale(1); filter: brightness(1); }
+            14% { transform: scale(1.05); filter: brightness(1.3); }
+            28% { transform: scale(1); filter: brightness(1); }
+            42% { transform: scale(1.05); filter: brightness(1.3); }
+            70% { transform: scale(1); filter: brightness(1); }
+        }
+
+        /* Juego Principal */
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 400px;
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+
+        #game-container.visible {
+            opacity: 1;
+        }
+
+        /* Modales */
+        .overlay-modal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10, 10, 10, 0.98);
+            border: 3px solid #D4AF37;
+            padding: 25px;
+            text-align: center;
+            z-index: 20;
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(212, 175, 55, 0.5);
+            width: 85%;
+            max-width: 300px;
+            animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        #reveal-overlay {
+            border-color: #fff;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.2);
+        }
+
+        @keyframes bounceIn {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+            70% { transform: translate(-50%, -50%) scale(1.1); }
+            100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .sudoku-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            width: 85vw;
+            height: 85vw;
+            max-width: 340px;
+            max-height: 340px;
+            border: 4px solid #fff; 
+            background-color: #fff; 
+            gap: 2px;
+            position: relative;
+        }
+
+        .cell {
+            background-color: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Divisiones visuales */
+        .cell:nth-child(2n) { border-right: 1px solid #fff; }
+        .cell:nth-child(n+5):nth-child(-n+8) { border-bottom: 1px solid #fff; }
+
+        .cell input {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            border: none;
+            text-align: center;
+            color: #fff; 
+            font-size: 2rem;
+            font-weight: bold;
+            outline: none;
+            -webkit-appearance: none;
+            border-radius: 0;
+        }
+
+        .cell span {
+            color: #D4AF37; 
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .cell span.revealed {
+            color: #fff;
+            animation: highlight 0.8s ease;
+        }
+
+        @keyframes highlight {
+            0% { transform: scale(1.4); color: #fff; filter: brightness(2); }
+            100% { transform: scale(1); color: #fff; filter: brightness(1); }
+        }
+
+        #status-msg {
+            margin-bottom: 15px;
+            font-weight: bold;
+            height: 30px;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+
+        .btn {
+            background: #000;
+            border: 2px solid #D4AF37;
+            color: #D4AF37;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            transition: all 0.2s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+            background: #D4AF37;
+            color: #000;
+        }
+
+        .btn:disabled {
+            border-color: #333;
+            color: #333;
+            opacity: 0.5;
+        }
+
+        .btn-white {
+            border-color: #fff;
+            color: #fff;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 85vw;
+            max-width: 340px;
+            margin-top: 20px;
+        }
+
+        .btn-full {
+            grid-column: span 2;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Pantalla de Inicio -->
+    <div id="start-screen">
+        <h1 class="welcome-text">¿ESTÁS LISTO PARA<br>SUDOKU FÉNIX?</h1>
+        <button class="btn" style="padding: 15px 30px; font-size: 1.1rem;" onclick="startGame()">¡SÍ, ESTOY LISTO!</button>
+    </div>
+
+    <!-- Contenedor del Juego -->
+    <div id="game-container">
+        <h1 style="color: #D4AF37; margin-bottom: 5px; font-size: 24px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 10px rgba(212, 175, 55, 0.5);">SUDOKU FÉNIX</h1>
+        <div id="status-msg"></div>
+
+        <div style="position: relative;">
+            <!-- Modal de Victoria -->
+            <div id="victory-overlay" class="overlay-modal">
+                <h2 style="color: #D4AF37; font-size: 1.8rem; margin-bottom: 10px; font-weight: bold;">¡LOGRADO!</h2>
+                <p style="color: #fff; margin-bottom: 20px;">Tu mente es poderosa.</p>
+                <button class="btn" style="width: 100%;" onclick="resetGame()">NUEVA PARTIDA</button>
+            </div>
+
+            <!-- Modal de Revelado -->
+            <div id="reveal-overlay" class="overlay-modal">
+                <h2 style="color: #fff; font-size: 1.6rem; margin-bottom: 10px; font-weight: bold;">REVELADO</h2>
+                <p style="color: #ccc; margin-bottom: 20px;">¡Sigue practicando para dominar el fuego!</p>
+                <button class="btn btn-white" style="width: 100%;" onclick="resetGame()">INTENTAR DE NUEVO</button>
+            </div>
+            
+            <div class="sudoku-board" id="board"></div>
+        </div>
+
+        <div class="controls-grid">
+            <button id="btn-verify" class="btn" onclick="checkSolution()">Verificar</button>
+            <button id="btn-reveal" class="btn" onclick="revealOnBoard()">Revelar</button>
+            <button id="btn-reset" class="btn btn-full" onclick="resetGame()">Reiniciar Partida</button>
+        </div>
+    </div>
+
+    <script>
+        let currentSolution = [];
+        let currentPuzzle = [];
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+
+                if (type === 'win') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.5);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now); osc.stop(now + 0.5);
+                } else if (type === 'error') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(120, now);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.2);
+                    osc.start(now); osc.stop(now + 0.2);
+                } else if (type === 'reveal') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, now);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.4);
+                    osc.start(now); osc.stop(now + 0.4);
+                }
+            } catch (e) { console.log("Audio no soportado"); }
+        }
+
+        function startGame() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-container').classList.add('visible');
+            createBoard();
+        }
+
+        function generateRandomSudoku() {
+            const nums = [1, 2, 3, 4].sort(() => Math.random() - 0.5);
+            let base = [
+                [nums[0], nums[1], nums[2], nums[3]],
+                [nums[2], nums[3], nums[0], nums[1]],
+                [nums[1], nums[0], nums[3], nums[2]],
+                [nums[3], nums[2], nums[1], nums[0]]
+            ];
+            // Mezcla simple de filas/columnas
+            if (Math.random() > 0.5) [base[0], base[1]] = [base[1], base[0]];
+            if (Math.random() > 0.5) [base[2], base[3]] = [base[3], base[2]];
+            currentSolution = base;
+            currentPuzzle = base.map(row => row.map(cell => Math.random() > 0.65 ? cell : null));
+        }
+
+        function createBoard() {
+            generateRandomSudoku();
+            const boardElement = document.getElementById('board');
+            boardElement.innerHTML = '';
+            document.getElementById('victory-overlay').style.display = 'none';
+            document.getElementById('reveal-overlay').style.display = 'none';
+            showMsg('¡Suerte, Fénix!', '#D4AF37');
+            
+            document.getElementById('btn-verify').disabled = false;
+            document.getElementById('btn-reveal').disabled = false;
+
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < 4; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    const val = currentPuzzle[r][c];
+                    
+                    if (val !== null) {
+                        cell.innerHTML = `<span>${val}</span>`;
+                    } else {
+                        const input = document.createElement('input');
+                        input.type = 'text';
+                        input.inputMode = 'numeric'; // Forzar teclado numérico en móvil
+                        input.pattern = "[1-4]*";
+                        input.maxLength = 1;
+                        input.oninput = (e) => {
+                            e.target.value = e.target.value.replace(/[^1-4]/g, '');
+                        };
+                        cell.appendChild(input);
+                    }
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        function checkSolution() {
+            const cells = document.getElementById('board').children;
+            let grid = Array.from({ length: 4 }, () => Array(4).fill(0));
+            let complete = true;
+
+            for (let i = 0; i < 16; i++) {
+                const r = Math.floor(i / 4);
+                const c = i % 4;
+                const input = cells[i].querySelector('input');
+                const val = input ? input.value : (cells[i].querySelector('span') ? cells[i].querySelector('span').textContent : "");
+                
+                if (!val) {
+                    complete = false;
+                    break;
+                }
+                grid[r][c] = parseInt(val);
+            }
+
+            if (!complete) {
+                showMsg("Tablero incompleto", "#D4AF37");
+                playSound('error');
+                return;
+            }
+
+            if (JSON.stringify(grid) === JSON.stringify(currentSolution)) {
+                showMsg("¡DETERMINACIÓN PURA!", "#4ade80");
+                playSound('win');
+                document.getElementById('victory-overlay').style.display = 'block';
+                document.getElementById('btn-verify').disabled = true;
+                document.getElementById('btn-reveal').disabled = true;
+            } else {
+                showMsg("Hay errores...", "#f87171");
+                playSound('error');
+            }
+        }
+
+        function revealOnBoard() {
+            document.getElementById('btn-verify').disabled = true;
+            document.getElementById('btn-reveal').disabled = true;
+            const cells = document.getElementById('board').children;
+            playSound('reveal');
+
+            for (let i = 0; i < 16; i++) {
+                const r = Math.floor(i / 4);
+                const c = i % 4;
+                const isFixed = currentPuzzle[r][c] !== null;
+                cells[i].innerHTML = `<span class="${isFixed ? '' : 'revealed'}">${currentSolution[r][c]}</span>`;
+            }
+            
+            showMsg("Revelando...", "#D4AF37");
+
+            setTimeout(() => {
+                showMsg("Solución Revelada", "#fff");
+                document.getElementById('reveal-overlay').style.display = 'block';
+            }, 3000);
+        }
+
+        function showMsg(text, color) {
+            const msg = document.getElementById('status-msg');
+            msg.textContent = text;
+            msg.style.color = color;
+            msg.style.opacity = "0";
+            setTimeout(() => { msg.style.opacity = "1"; }, 50);
+        }
+
+        function resetGame() {
+            createBoard();
+        }
+    </script>
+</body>
+</html>
